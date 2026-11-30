@@ -58,8 +58,8 @@ export function SheetPage({ mesa }: { mesa: Mesa }) {
         <Link to="/mesas" className="gm-btn gm-ib gm-ib--round" aria-label="Voltar para minhas mesas"><IconBack /></Link>
         <div className={styles.titleBox}>
           <div className="gm-eyebrow" style={{ color: "#c9b48a", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{mesa.name} · {sys.label}</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <span className="gm-display" style={{ fontSize: 26, lineHeight: 1.1 }}>{sys.sheetTitle}</span>
+          <div className={styles.titleRow}>
+            <span className={`gm-display ${styles.title}`}>{sys.sheetTitle}</span>
             <span className={styles.save} aria-live="polite">
               {ch.saveState === "saving" ? "salvando…" : ch.saveState === "saved" ? "salvo" : ch.saveState === "offline" ? "salvo no aparelho (sem internet)" : ch.saveState === "error" ? "erro ao salvar" : ""}
             </span>
