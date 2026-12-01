@@ -68,7 +68,7 @@ a.name:hover {
   font-size: 13px;
   color: $text-muted;
 }
-/* "Spotify" no canto; ao passar o mouse vira o botão de fechar. */
+/* "Spotify" no canto; ao passar o mouse vira os botões de recolher/fechar. */
 .corner {
   align-self: flex-start;
   position: relative;
@@ -76,33 +76,38 @@ a.name:hover {
   justify-content: flex-end;
   min-width: 44px;
   height: 24px;
+  margin-right: -4px;
 }
 .brand {
+  position: absolute;
+  top: 0;
+  right: 4px;
   font-size: 11px;
   font-weight: 800;
   color: $text-dim;
   line-height: 24px;
   transition: opacity 0.15s;
 }
-.top .close {
-  position: absolute;
-  top: 0;
-  right: -4px;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: $bg-inset;
-  color: $text-muted;
+.actions {
+  display: flex;
+  gap: 6px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.15s;
-  &:hover {
-    color: $text;
-    background: $line-strong;
+  button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: $bg-inset;
+    color: $text-muted;
+    &:hover {
+      color: $text;
+      background: $line-strong;
+    }
   }
 }
 .bar:hover,
@@ -110,20 +115,78 @@ a.name:hover {
   .brand {
     opacity: 0;
   }
-  .close {
+  .actions {
     opacity: 1;
     pointer-events: auto;
   }
 }
-// Celular/tablet não tem "passar o mouse": o X fica sempre à mostra.
+// Celular/tablet não tem "passar o mouse": os botões ficam sempre à mostra.
 @media (hover: none) {
   .brand {
     opacity: 0;
   }
-  .top .close {
+  .actions {
     opacity: 1;
     pointer-events: auto;
   }
+  .actions button {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* Player recolhido (telas pequenas): bolinha flutuante com o tempo no contorno. */
+.bubble {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 30;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: $surface;
+  border: none;
+  color: $text-muted;
+  box-shadow: 0 0 0 1px $line-strong, 0 12px 30px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  // Sem a animação do botão padrão: a bolinha acompanha o dedo sem atraso.
+  transition: none;
+  @include mobile {
+    bottom: 92px;
+  }
+}
+.bubble.dragging {
+  box-shadow: 0 0 0 1px $line-gold, 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+.bubbleOn {
+  color: $gold-light;
+}
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3;
+}
+.ringTrack {
+  stroke: $line-strong;
+}
+.ringFill {
+  stroke: $gold;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
 }
 
 /* Botões no centro e volume à direita, como no Spotify. */

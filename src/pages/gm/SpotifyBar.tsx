@@ -2,7 +2,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePlaybackPosition } from "spotify/useSpotifyPlayer";
 import type { NowPlaying, SpotifyControls } from "spotify/useSpotifyPlayer";
-import { IconClose, IconMusic, IconNext, IconPause, IconPlay, IconPrevious, IconVolume } from "ui/Icons";
+import { useIsMobile } from "hooks/useIsMobile";
+import { IconClose, IconMinimize, IconMusic, IconNext, IconPause, IconPlay, IconPrevious, IconVolume } from "ui/Icons";
 import styles from "./SpotifyBar.module.scss";
 
 export function SpotifyBar({
@@ -28,7 +29,11 @@ export function SpotifyBar({
   const playing = !!now && !now.paused;
   /** Volume para o qual voltar ao tirar o mudo. */
   const beforeMute = useRef(0.6);
-  const drag = useDraggable(topRef, bottomRef);
+  const isMobile = useIsMobile();
+  const [minimized, setMinimized] = useState(false);
+  // Recolher só existe em telas pequenas; ao alargar a janela o player volta aberto.
+  const mini = isMobile && minimized;
+  const drag = useDraggable(topRef, bottomRef, mini);
 
   function toggleMute() {
     if (volume > 0) {
@@ -37,9 +42,28 @@ export function SpotifyBar({
     } else spotify.setVolume(beforeMute.current);
   }
 
+  if (mini) {
+    return (
+      <button
+        ref={drag.ref as React.RefObject<HTMLButtonElement>}
+        type="button"
+        className={`gm-btn ${styles.bubble} ${playing ? styles.bubbleOn : ""} ${drag.dragging ? styles.dragging : ""}`}
+        style={{ transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)` }}
+        aria-label={now ? `Abrir player: ${now.name}` : "Abrir player de música"}
+        title="Abrir player"
+        onPointerDown={drag.startDrag}
+        // Segurar e arrastar move o botão; só um toque (sem arrastar) reabre o player.
+        onClick={() => !drag.moved() && setMinimized(false)}
+      >
+        <TimeRing now={now} />
+        <IconMusic size={22} />
+      </button>
+    );
+  }
+
   return (
     <div
-      ref={drag.ref}
+      ref={drag.ref as React.RefObject<HTMLDivElement>}
       className={`${styles.bar} ${drag.dragging ? styles.dragging : ""}`}
       style={{ transform: `translate(${drag.offset.x}px, ${drag.offset.y}px)` }}
       role="group"
@@ -62,9 +86,16 @@ export function SpotifyBar({
         </div>
         <span className={styles.corner}>
           <span className={styles.brand} aria-hidden="true">Spotify</span>
-          <button type="button" className={`gm-btn ${styles.close}`} onClick={onClose} aria-label="Fechar player e parar a música" title="Fechar">
-            <IconClose size={14} />
-          </button>
+          <span className={styles.actions}>
+            {isMobile && (
+              <button type="button" className="gm-btn" onClick={() => setMinimized(true)} aria-label="Recolher player" title="Recolher">
+                <IconMinimize size={14} />
+              </button>
+            )}
+            <button type="button" className="gm-btn" onClick={onClose} aria-label="Fechar player e parar a música" title="Fechar">
+              <IconClose size={14} />
+            </button>
+          </span>
         </span>
       </div>
 
@@ -111,8 +142,15 @@ function savedOffset() {
  * Arrasta o player segurando nas partes vazias (botões, barras e links continuam
  * funcionando normalmente). A posição fica salva neste navegador e nunca sai da tela.
  */
-function useDraggable(topRef?: React.RefObject<HTMLElement>, bottomRef?: React.RefObject<HTMLElement>) {
-  const ref = useRef<HTMLDivElement>(null);
+function useDraggable(
+  topRef?: React.RefObject<HTMLElement>,
+  bottomRef?: React.RefObject<HTMLElement>,
+  /** Muda quando o elemento troca de tamanho (aberto/recolhido), para reencaixar. */
+  layoutKey?: unknown
+) {
+  const ref = useRef<HTMLElement>(null);
+  /** O último toque arrastou de verdade (e não foi só um clique)? */
+  const movedRef = useRef(false);
   const [offset, setOffset] = useState(savedOffset);
   const [dragging, setDragging] = useState(false);
   const offsetRef = useRef(offset);
@@ -146,19 +184,30 @@ function useDraggable(topRef?: React.RefObject<HTMLElement>, bottomRef?: React.R
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [clamp]);
+  }, [clamp, layoutKey]);
 
-  const onPointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0 || (e.target as HTMLElement).closest("button, input, a")) return;
+  /** Começa a arrastar de qualquer ponto do elemento. */
+  const startDrag = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
       const el = e.currentTarget;
       el.setPointerCapture(e.pointerId);
       setDragging(true);
+      movedRef.current = false;
       e.preventDefault();
 
       const origin = { px: e.clientX, py: e.clientY, ox: offsetRef.current.x, oy: offsetRef.current.y };
-      const handleMove = (ev: PointerEvent) =>
+      const handleMove = (ev: PointerEvent) => {
+        if (!movedRef.current) {
+          // Tremidinha do dedo não conta como arrastar.
+          if (Math.abs(ev.clientX - origin.px) + Math.abs(ev.clientY - origin.py) <= 6) return;
+          // Começa a contar daqui, para o elemento não dar um pulo ao "soltar" a folga.
+          movedRef.current = true;
+          origin.px = ev.clientX;
+          origin.py = ev.clientY;
+        }
         setOffset(clamp({ x: origin.ox + ev.clientX - origin.px, y: origin.oy + ev.clientY - origin.py }));
+      };
       const handleUp = () => {
         setDragging(false);
         el.removeEventListener("pointermove", handleMove);
@@ -177,7 +226,32 @@ function useDraggable(topRef?: React.RefObject<HTMLElement>, bottomRef?: React.R
     [clamp]
   );
 
-  return { ref, offset, dragging, onPointerDown };
+  /** No player aberto só as partes vazias arrastam (botões, barras e links não). */
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if ((e.target as HTMLElement).closest("button, input, a")) return;
+      startDrag(e);
+    },
+    [startDrag]
+  );
+
+  const moved = useCallback(() => movedRef.current, []);
+
+  return { ref, offset, dragging, onPointerDown, startDrag, moved };
+}
+
+/** Contorno que vai se preenchendo conforme a música avança. */
+function TimeRing({ now }: { now: NowPlaying | null }) {
+  const position = usePlaybackPosition(now, 1000);
+  const fraction = now?.duration ? position / now.duration : 0;
+  const r = 26;
+  const length = 2 * Math.PI * r;
+  return (
+    <svg className={styles.ring} viewBox="0 0 56 56" aria-hidden="true">
+      <circle cx="28" cy="28" r={r} className={styles.ringTrack} />
+      {now && <circle cx="28" cy="28" r={r} className={styles.ringFill} strokeDasharray={length} strokeDashoffset={length * (1 - fraction)} />}
+    </svg>
+  );
 }
 
 function Progress({ now, onSeek }: { now: NowPlaying | null; onSeek(ms: number): void }) {

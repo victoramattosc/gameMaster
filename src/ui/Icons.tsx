@@ -61,7 +61,8 @@ export const IconFile = (p: P) => <S {...p}><path d="M6 3h9l3 3v15H6z" /></S>;
 export const IconEye = (p: P) => <S {...p}><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" fill="currentColor" /></S>;
 export const IconCheck = (p: P) => <S {...p}><path d="M5 12l5 5 9-10" strokeWidth={3} /></S>;
 export const IconPlay = (p: P) => <S {...p}><path d="M8 5v14l11-7z" fill="currentColor" stroke="none" /></S>;
-export const IconStop = (p: P) => <S {...p}><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" /></S>;
+export const IconMinimize = (p: P) => <S {...p}><path d="M6 12h12" strokeWidth={2.4} /></S>;
+export const IconStop =(p: P) => <S {...p}><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" /></S>;
 export const IconPause =(p: P) => <S {...p}><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" stroke="none" /></S>;
 export const IconTrash = (p: P) => <S {...p}><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /></S>;
 export const IconCrown = ({ size = 22, color = "#e0a040" }: P) => (
