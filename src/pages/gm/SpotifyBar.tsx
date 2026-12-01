@@ -1,5 +1,5 @@
 // Mini player (canto da tela) usado quando o Spotify do mestre está conectado.
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { usePlaybackPosition } from "spotify/useSpotifyPlayer";
 import type { NowPlaying, SpotifyControls } from "spotify/useSpotifyPlayer";
 import { useIsMobile } from "hooks/useIsMobile";
