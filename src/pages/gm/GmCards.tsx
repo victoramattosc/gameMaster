@@ -16,12 +16,14 @@ import {
 import { errorMessage } from "lib/supabase";
 import type { CharacterStatus, GmData, Member, Mesa, MesaFile, SavedTrack } from "lib/types";
 import { CardShell } from "ui/Popover";
-import { IconCalendar, IconChest, IconMusic, IconUserPlus } from "ui/Icons";
+import { IconCalendar, IconChest, IconMusic, IconStop, IconUserPlus } from "ui/Icons";
 import { Seal, uid } from "ui/bits";
 import { useConfirm } from "ui/Confirm";
 import { useUploadGuard } from "ui/Toast";
 import { QrCode } from "ui/Qr";
-import { parseSpotifyUrl } from "utils/spotify";
+import { parseSpotifyUrl, toSpotifyUri } from "utils/spotify";
+import { usePlaybackPosition } from "spotify/useSpotifyPlayer";
+import type { NowPlaying, SpotifyControls } from "spotify/useSpotifyPlayer";
 import styles from "./GmCards.module.scss";
 
 export function InviteCard({
@@ -143,10 +145,15 @@ export function InviteCard({
 const MOOD_COLORS = ["#2a8a80", "#7a4fc0", "#b23a2c", "#8a6a2e", "#4a3566", "#c2412d"];
 
 export function MusicCard({
+  spotify,
+  returnTo,
   data,
   update,
   onClose,
 }: {
+  spotify: SpotifyControls;
+  /** Página para onde voltar depois do login no Spotify. */
+  returnTo: string;
   data: GmData;
   update(fn: (d: GmData) => GmData): void;
   onClose(): void;
@@ -157,12 +164,19 @@ export function MusicCard({
   const tracks = data.tracks || [];
   const current = tracks.find((t) => t.id === data.currentTrack);
 
+  /** Com o Spotify conectado, o próprio clique no clima já começa a tocar. */
+  function play(t: SavedTrack) {
+    const uri = toSpotifyUri(t.embedUrl);
+    if (uri && spotify.status === "ready") void spotify.play(uri);
+  }
+
   function add(e: React.FormEvent) {
     e.preventDefault();
     const parsed = parseSpotifyUrl(link);
     if (!parsed) return setErr("Cole um link do Spotify (faixa, álbum ou playlist).");
     const t: SavedTrack = { id: uid(), label: label.trim() || `Clima ${tracks.length + 1}`, embedUrl: parsed.embedUrl, color: MOOD_COLORS[tracks.length % MOOD_COLORS.length] };
     update((d) => ({ ...d, tracks: [...(d.tracks || []), t], currentTrack: t.id }));
+    play(t);
     setLink("");
     setLabel("");
     setErr("");
@@ -172,14 +186,18 @@ export function MusicCard({
     <CardShell width={380} title="Música da sessão" icon={<IconMusic />} onClose={onClose}>
       <div className={styles.body}>
         <div className={styles.now}>
-          <span className={styles.cover} style={{ background: current?.color || "#5a4430" }}><IconMusic color="#f1e6cc" /></span>
+          {current && <SoundWaves color={current.color} playing={!!spotify.now && !spotify.now.paused} />}
+          {/* Capa da faixa tocando (Spotify conectado); sem ela, o ícone na cor do clima. */}
+          {current && spotify.now?.cover ? (
+            <img className={styles.cover} src={spotify.now.cover} alt="" style={{ objectFit: "cover" }} />
+          ) : (
+            <span className={styles.cover} style={{ background: current?.color || "#5a4430" }}><IconMusic color="#f1e6cc" /></span>
+          )}
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontWeight: 800 }}>{current ? `Ambiente — ${current.label}` : "Nada tocando"}</div>
-            <div style={{ fontSize: 13, color: "#c9b48a" }}>{current ? "Toque/pause no player do canto da tela" : "Escolha um clima ou adicione um link"}</div>
+            <div style={{ fontSize: 13, color: "#c9b48a" }}>{current ? "Controle pelo player do canto da tela" : "Escolha um clima ou adicione um link"}</div>
           </div>
-          {current && (
-            <button type="button" className="gm-btn gm-x" onClick={() => update((d) => ({ ...d, currentTrack: null }))} aria-label="Parar música" style={{ width: 40, height: 40 }}>■</button>
-          )}
+          {current && <StopButton now={spotify.now} onStop={() => update((d) => ({ ...d, currentTrack: null }))} />}
         </div>
         {tracks.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -187,7 +205,7 @@ export function MusicCard({
             <div className={styles.moods}>
               {tracks.map((t) => (
                 <span key={t.id} className={`${styles.mood} ${t.id === data.currentTrack ? styles.moodOn : ""}`}>
-                  <button type="button" className="gm-btn" onClick={() => update((d) => ({ ...d, currentTrack: t.id }))}>
+                  <button type="button" className="gm-btn" onClick={() => { update((d) => ({ ...d, currentTrack: t.id })); play(t); }}>
                     <span className={styles.moodDot} style={{ background: t.color }} />
                     {t.label}
                   </button>
@@ -208,9 +226,87 @@ export function MusicCard({
           </span>
         </form>
         {err && <div className="gm-error">{err}</div>}
-        <div style={{ fontSize: 13, color: "#6b5640" }}>A música toca no dispositivo do mestre.</div>
+        <SpotifyAccount spotify={spotify} returnTo={returnTo} />
       </div>
     </CardShell>
+  );
+}
+
+const WAVE_BARS = 44;
+// Alturas e ritmos fixos (não aleatórios a cada render) para as barras não "pularem".
+const WAVES = Array.from({ length: WAVE_BARS }, (_, i) => ({
+  height: 0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * Math.cos(i * 0.45)),
+  duration: 0.7 + ((i * 37) % 9) / 10,
+  delay: -((i * 53) % 17) / 10,
+}));
+
+/**
+ * Ondas decorativas atrás do card. O áudio do Spotify é protegido (DRM), então não dá
+ * para ler o som de verdade: as barras só animam enquanto a música está tocando.
+ */
+function SoundWaves({ color, playing }: { color: string; playing: boolean }) {
+  return (
+    <span className={`${styles.waves} ${playing ? styles.wavesOn : ""}`} style={{ ["--wave" as string]: color }} aria-hidden="true">
+      {WAVES.map((w, i) => (
+        <span
+          key={i}
+          style={{
+            ["--h" as string]: w.height,
+            animationDuration: `${w.duration}s`,
+            animationDelay: `${w.delay}s`,
+          }}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Botão de parar com um anel que vai se preenchendo conforme a música avança. */
+function StopButton({ now, onStop }: { now: NowPlaying | null; onStop(): void }) {
+  const position = usePlaybackPosition(now, 1000);
+  const fraction = now?.duration ? position / now.duration : 0;
+  const r = 19;
+  const length = 2 * Math.PI * r;
+  return (
+    <button type="button" className={`gm-btn ${styles.stop}`} onClick={onStop} aria-label="Parar música" title="Parar música">
+      <svg viewBox="0 0 44 44" aria-hidden="true">
+        <circle cx="22" cy="22" r={r} className={styles.ringTrack} />
+        {now && <circle cx="22" cy="22" r={r} className={styles.ringFill} strokeDasharray={length} strokeDashoffset={length * (1 - fraction)} />}
+      </svg>
+      <IconStop size={18} />
+    </button>
+  );
+}
+
+function SpotifyAccount({ spotify, returnTo }: { spotify: SpotifyControls; returnTo: string }) {
+  const { status, error } = spotify;
+  if (status === "off") return null;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {error && <div className="gm-error" role="alert">{error}</div>}
+      {status === "disconnected" ? (
+        <>
+          <button type="button" className="gm-btn gm-btn--ink" style={{ height: 44 }} onClick={() => spotify.connect(returnTo)}>
+            Conectar Spotify (Premium)
+          </button>
+        </>
+      ) : (
+        <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <span style={{ flex: 1, fontSize: 13, fontWeight: 800 }}>
+            {status === "ready" ? "Spotify conectado" : status === "connecting" ? "Conectando ao Spotify…" : "Usando o player incorporado"}
+          </span>
+          {status === "error" && (
+            <>
+              <button type="button" className="gm-btn gm-btn--ink" style={{ height: 36 }} onClick={spotify.retry}>Tentar de novo</button>
+              <button type="button" className="gm-btn gm-btn--ink" style={{ height: 36 }} onClick={() => spotify.connect(returnTo)}>Novo login</button>
+            </>
+          )}
+          <button type="button" className="gm-btn" style={{ height: 36, background: "none", color: "inherit", textDecoration: "underline" }} onClick={() => spotify.disconnect()}>
+            Desconectar
+          </button>
+        </span>
+      )}
+    </div>
   );
 }
 

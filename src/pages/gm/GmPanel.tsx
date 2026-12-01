@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "auth/AuthProvider";
 import {
@@ -29,6 +29,9 @@ import {
 } from "ui/Icons";
 import { ResourceRow, Seal } from "ui/bits";
 import { ChestCard, InviteCard, MusicCard, ScheduleCard } from "./GmCards";
+import { SpotifyBar } from "./SpotifyBar";
+import { useSpotifyPlayer } from "spotify/useSpotifyPlayer";
+import { toSpotifyUri } from "utils/spotify";
 import {
   CreaturesPanel,
   DicePanel,
@@ -96,6 +99,18 @@ export function GmPanel({
   const track = (gm.data.tracks || []).find(
     (t) => t.id === gm.data.currentTrack,
   );
+  const spotify = useSpotifyPlayer();
+  // O player arrastável fica entre o cabeçalho e o menu inferior (celular).
+  const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const sdkOn = spotify.status === "ready" || spotify.status === "connecting";
+  const trackUri = track ? toSpotifyUri(track.embedUrl) : null;
+  const hasTrack = !!track;
+  const { pause } = spotify;
+  // Parar ou remover o clima atual também silencia o player.
+  useEffect(() => {
+    if (!hasTrack) pause();
+  }, [hasTrack, pause]);
 
   const elapsed = useSessionTimer(mesa.id, mesa.status === "em_sessao");
 
@@ -170,7 +185,7 @@ export function GmPanel({
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
+      <header ref={headerRef} className={styles.header}>
         <Link
           to="/mesas"
           className="gm-btn gm-ib gm-ib--round"
@@ -361,7 +376,7 @@ export function GmPanel({
       )}
 
       {isMobile && (
-        <nav aria-label="Ferramentas do mestre" className={styles.bottomNav}>
+        <nav ref={navRef} aria-label="Ferramentas do mestre" className={styles.bottomNav}>
           {(
             [
               ["group", "Grupo", <IconShield key="a" size={22} />],
@@ -384,7 +399,18 @@ export function GmPanel({
         </nav>
       )}
 
-      {track && (
+      {track && sdkOn && trackUri && (
+        <SpotifyBar
+          topRef={headerRef}
+          bottomRef={navRef}
+          spotify={spotify}
+          uri={trackUri}
+          mood={track.label}
+          onClose={() => gm.update((d) => ({ ...d, currentTrack: null }))}
+        />
+      )}
+      {/* Sem o Spotify conectado, vale o player incorporado. */}
+      {track && !sdkOn && (
         <div className={styles.player}>
           <iframe
             title={`Música: ${track.label}`}
@@ -409,6 +435,8 @@ export function GmPanel({
       </PopoverCard>
       <PopoverCard open={card === "music"} onClose={() => setCard(null)}>
         <MusicCard
+          spotify={spotify}
+          returnTo={`/mesa/${mesa.id}`}
           data={gm.data}
           update={gm.update}
           onClose={() => setCard(null)}

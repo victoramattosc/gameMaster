@@ -17,6 +17,31 @@ cálculos automáticos, e o mestre acompanha vida, recursos e condições de tod
 4. Copie `.env.example` para `.env.local` e preencha `REACT_APP_SUPABASE_URL` e `REACT_APP_SUPABASE_ANON_KEY`.
 5. `npm install` e `npm start`.
 
+## Spotify (opcional)
+
+Sem configuração, a música usa o player incorporado do Spotify. Para tocar pelo
+[Web Playback SDK](https://developer.spotify.com/documentation/web-playback-sdk):
+
+1. No [Spotify Developer Dashboard](https://developer.spotify.com/dashboard), crie um app e marque
+   **Web API** e **Web Playback SDK**.
+2. Cadastre os *Redirect URIs*: `http://127.0.0.1:3000/spotify/callback` (desenvolvimento) e
+   `https://SEU-DOMINIO/spotify/callback` (produção). O Spotify não aceita `localhost`.
+3. Preencha `REACT_APP_SPOTIFY_CLIENT_ID` no `.env.local`. O Client Secret não é usado.
+4. Em desenvolvimento, abra o app em `http://127.0.0.1:3000` e adicione essa URL também aos
+   redirects do Supabase.
+5. Em **Settings → Users Management** no dashboard, libere a conta Spotify de cada mestre.
+
+Limites do Spotify:
+
+- Só o mestre faz login, e precisa de Premium (planos apenas para celular não valem).
+- Em modo de desenvolvimento o app aceita **até 5 contas**, e o dono do app precisa ter Premium.
+  O modo estendido só é concedido a empresas, com pelo menos 250 mil usuários ativos por mês.
+- O SDK não pode ser usado em projeto comercial sem aprovação escrita do Spotify.
+- O login vale por 6 meses; depois disso é preciso conectar de novo.
+
+Os tokens ficam só no navegador do mestre (RxDB, coleção `spotify_auth`), nunca vão para o
+Supabase e são apagados ao sair da conta.
+
 ## Estrutura
 
 ```
@@ -25,6 +50,7 @@ src/
   auth/         sessão e perfil (Supabase Auth)
   data/         chamadas ao Supabase e hooks de dados
   db/           banco local (RxDB/IndexedDB): cache offline, sync com Realtime e fila de envio
+  spotify/      login (PKCE) e player do Spotify
   systems/      regras e cálculos de cada sistema de ficha
   pages/        Entrar, Minhas mesas, Nova mesa, Painel do mestre, Fichas, Livro
   components/   cards de conta, mapa

@@ -26,6 +26,9 @@
   border: 1px solid $paper-border;
 }
 .now {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -33,6 +36,92 @@
   border-radius: 14px;
   background: $ink;
   color: $paper;
+  > :not(.waves) {
+    position: relative;
+  }
+}
+
+/* Ondas sonoras por trás do texto, na cor do clima. */
+.waves {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  padding: 0 6px;
+  opacity: 0.22;
+  transition: opacity 0.4s;
+  // Some suavemente perto do texto à esquerda para não atrapalhar a leitura.
+  mask-image: linear-gradient(to right, transparent, #000 35%, #000);
+  > span {
+    flex: 1;
+    max-width: 4px;
+    height: 80%;
+    border-radius: $radius-pill;
+    background: var(--wave);
+    transform: scaleY(calc(var(--h) * 0.35));
+    transition: transform 0.6s;
+    animation: gm-wave ease-in-out infinite alternate;
+    animation-play-state: paused;
+  }
+}
+.wavesOn {
+  opacity: 0.45;
+  > span {
+    animation-play-state: running;
+  }
+}
+@keyframes gm-wave {
+  from {
+    transform: scaleY(calc(var(--h) * 0.15));
+  }
+  to {
+    transform: scaleY(var(--h));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .waves > span {
+    animation: none;
+  }
+}
+
+.stop {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: transparent;
+  color: $paper;
+  svg:first-child {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: rotate(-90deg);
+  }
+  &:hover {
+    background: rgba(241, 230, 204, 0.08);
+  }
+}
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 2.5;
+}
+.ringTrack {
+  stroke: $line-strong;
+}
+.ringFill {
+  stroke: $gold;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
 }
 .cover {
   width: 52px;

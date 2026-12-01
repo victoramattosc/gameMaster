@@ -18,6 +18,7 @@ import type {
   NotificationDoc,
   PendingInviteDoc,
   ProfileDoc,
+  SpotifyAuthDoc,
   SyncMetaDoc,
 } from "./schemas";
 
@@ -38,6 +39,7 @@ export type GmCollections = {
   mesa_files: RxCollection<MesaFileDoc>;
   notifications: RxCollection<NotificationDoc>;
   sync_meta: RxCollection<SyncMetaDoc>;
+  spotify_auth: RxCollection<SpotifyAuthDoc>;
 };
 export type GmDatabase = RxDatabase<GmCollections>;
 
