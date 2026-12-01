@@ -46,6 +46,7 @@ export type ChestItemDoc = ChestItem;
 export type MesaFileDoc = MesaFile;
 export type NotificationDoc = AppNotification;
 export type SyncMetaDoc = { id: string; synced_at: number };
+export type SpotifyAuthDoc = { id: string; access_token: string; refresh_token: string; expires_at: number };
 
 const profiles: RxJsonSchema<ProfileDoc> = {
   version: 0,
@@ -276,6 +277,20 @@ const sync_meta: RxJsonSchema<SyncMetaDoc> = {
   required: ["id", "synced_at"],
 };
 
+/** Login do Spotify do mestre. Só existe neste aparelho: nunca entra na sincronização. */
+const spotify_auth: RxJsonSchema<SpotifyAuthDoc> = {
+  version: 0,
+  primaryKey: "id",
+  type: "object",
+  properties: {
+    id,
+    access_token: str,
+    refresh_token: str,
+    expires_at: { type: "number" },
+  },
+  required: ["id", "access_token", "refresh_token", "expires_at"],
+};
+
 export const schemas = {
   profiles,
   mesas,
@@ -290,6 +305,7 @@ export const schemas = {
   mesa_files,
   notifications,
   sync_meta,
+  spotify_auth,
 };
 
 export type CollectionName = keyof typeof schemas;

@@ -1,0 +1,326 @@
+@use "../../styles/tokens" as *;
+
+.bar {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 30;
+  width: min(360px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 10px;
+  background: $surface;
+  border: 1px solid $line-strong;
+  border-radius: $radius-md;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  color: $text;
+  // Segura nas partes vazias para arrastar.
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  @include mobile {
+    bottom: 92px;
+  }
+}
+.dragging {
+  cursor: grabbing;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cover {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 6px;
+  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: $bg-inset;
+  color: $text-muted;
+}
+.info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.name,
+.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  font-weight: 800;
+  color: $text;
+  text-decoration: none;
+}
+a.name:hover {
+  text-decoration: underline;
+}
+.sub {
+  font-size: 13px;
+  color: $text-muted;
+}
+/* "Spotify" no canto; ao passar o mouse vira os botões de recolher/fechar. */
+.corner {
+  align-self: flex-start;
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 44px;
+  height: 24px;
+  margin-right: -4px;
+}
+.brand {
+  position: absolute;
+  top: 0;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: $text-dim;
+  line-height: 24px;
+  transition: opacity 0.15s;
+}
+.actions {
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+  button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: $bg-inset;
+    color: $text-muted;
+    &:hover {
+      color: $text;
+      background: $line-strong;
+    }
+  }
+}
+.bar:hover,
+.bar:focus-within {
+  .brand {
+    opacity: 0;
+  }
+  .actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+// Celular/tablet não tem "passar o mouse": os botões ficam sempre à mostra.
+@media (hover: none) {
+  .brand {
+    opacity: 0;
+  }
+  .actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .actions button {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+/* Player recolhido (telas pequenas): bolinha flutuante com o tempo no contorno. */
+.bubble {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 30;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: $surface;
+  border: none;
+  color: $text-muted;
+  box-shadow: 0 0 0 1px $line-strong, 0 12px 30px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  // Sem a animação do botão padrão: a bolinha acompanha o dedo sem atraso.
+  transition: none;
+  @include mobile {
+    bottom: 92px;
+  }
+}
+.bubble.dragging {
+  box-shadow: 0 0 0 1px $line-gold, 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+.bubbleOn {
+  color: $gold-light;
+}
+.ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.ringTrack,
+.ringFill {
+  fill: none;
+  stroke-width: 3;
+}
+.ringTrack {
+  stroke: $line-strong;
+}
+.ringFill {
+  stroke: $gold;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+/* Botões no centro e volume à direita, como no Spotify. */
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  button {
+    width: 32px;
+    height: 32px;
+    flex: none;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: transparent;
+    color: $text-muted;
+    &:hover:not(:disabled) {
+      color: $text;
+    }
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+  }
+}
+.buttons {
+  grid-column: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  .play {
+    width: 38px;
+    height: 38px;
+    background: $text;
+    color: $ink;
+    &:hover:not(:disabled) {
+      color: $ink;
+      background: $gold-light;
+    }
+  }
+}
+.volume {
+  grid-column: 3;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 108px;
+  padding-left: 8px;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: $text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Trilha fina arredondada; fica dourada e mostra a bolinha ao passar o mouse. */
+.slider {
+  --color: #{$text};
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: $radius-pill;
+    background: linear-gradient(to right, var(--color) var(--fill), $line-strong var(--fill));
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4px;
+    border: none;
+    border-radius: 50%;
+    background: $text;
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: $radius-pill;
+    background: $line-strong;
+  }
+  &::-moz-range-progress {
+    height: 4px;
+    border-radius: $radius-pill;
+    background: var(--color);
+  }
+  &::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: $text;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    --color: #{$gold};
+  }
+  &:disabled {
+    cursor: default;
+  }
+
+  @media (hover: hover) {
+    &:not(:hover):not(:focus-visible)::-webkit-slider-thumb {
+      opacity: 0;
+    }
+    &:not(:hover):not(:focus-visible)::-moz-range-thumb {
+      opacity: 0;
+    }
+  }
+  &:disabled::-webkit-slider-thumb {
+    opacity: 0;
+  }
+  &:disabled::-moz-range-thumb {
+    opacity: 0;
+  }
+}
+
+.error {
+  font-size: 13px;
+  color: $gold-light;
+}

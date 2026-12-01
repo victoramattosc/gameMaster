@@ -11,6 +11,7 @@ import { NewMesaPage } from "pages/NewMesa";
 import { MesaPage } from "pages/Mesa";
 import { BookPage } from "pages/Book";
 import { SetupPage } from "pages/Setup";
+import { SpotifyCallbackPage } from "pages/SpotifyCallback";
 
 function RequireAuth({ children }: { children: React.ReactElement }) {
   const { loading, session } = useAuth();
@@ -33,6 +34,7 @@ export function App() {
           <Route path="/mesas/nova" element={<RequireAuth><NewMesaPage /></RequireAuth>} />
           <Route path="/mesa/:id" element={<RequireAuth><MesaPage /></RequireAuth>} />
           <Route path="/mesa/:id/livro" element={<RequireAuth><BookPage /></RequireAuth>} />
+          <Route path="/spotify/callback" element={<RequireAuth><SpotifyCallbackPage /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/mesas" replace />} />
         </Routes>
       </BrowserRouter>
